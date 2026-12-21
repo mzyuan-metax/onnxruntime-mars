@@ -1,0 +1,2 @@
+OrtSessionOptionsAppendExecutionProvider_CUDA
+OrtSessionOptionsAppendExecutionProvider_HPCC

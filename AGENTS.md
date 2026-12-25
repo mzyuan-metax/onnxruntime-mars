@@ -203,6 +203,42 @@ python tools/ci_build/build.py --build_dir build --config Release --parallel 16 
 环境：Mars GPU ×2（ht-smi 在位）、HTHPCC SDK 3.10.2.6、CPython 3.10.12、
 隔离 venv；wheel 经 pip install 实测安装、导入、推理全链路。
 
+### 6.0 功能测试闭环（2026-12-25，§5A 规范；runner 可复现）
+
+一键入口：`bash mars/tests/run_all.sh`（GPU1 + flock 排队 + HPCC_PATH 自动
+export + 报告落盘 /tmp；六步 t01–t06）。**Runner 可复现门禁**：本节宣称的
+结论由入库 runner 实跑复现（2026-12-25 终验 **61/61 ALL PASS**）。
+
+- **t01 env 探针 8/8**：torch/ort 导入、EP 列表、设备可见性；
+- **t02 EP 契约 12/12**：get_available/get_all_providers 含 HPCC、HPCC EP
+  会话创建 + run（add diff=0）、get_providers 内部名 + CPU 回退、CPU-only
+  会话、未知 EP 名拒绝、省略 providers 抛错（ORT ≥1.9 语义）、子进程推理 +
+  stderr 零运行时错误门禁；
+- **t03 provider options 15/15**：device_id/gpu_mem_limit/arena_extend_strategy
+  （枚举名）/do_copy_in_default_stream/cudnn_conv_algo_search 设置 + 回读
+  （内部 EP 键，KI-ORT-01 特征化）；保留字段 Python dict 路径拒绝（契约
+  特征化）；C API 导出符号（nm/readelf + ctypes dlsym）；
+- **t04 e2e 对拍 7/7**：add fp32（diff=0）/动态 batch N=1/4/8/matmul+softmax
+  （2.98e-8）/conv+relu（1.19e-3，cos=1）/gemm fp32（TF32 累加域 1.04e-3，
+  cos=1——平台 fp32 GEMM=TF32 级特征，跨项目同型：cupy KI-CUPY-01）/int8 QDQ
+  matmul（code 级 parity，diff=0）/fp16 matmul vs fp32 参考（1.18e-3）；
+- **t05 核心 API 16/16**：InferenceSession/SessionOptions/IOBinding（CPU
+  张量）/并发会话/运行语义子集；
+- **t06 custom.op 3/3**：自仓样例源码自研 demo（CustomAddScalar 数值 +
+  `AppendExecutionProvider_HPCC` C++ 会话创建 + stderr 门禁；自研路径以
+  ORT_HPCC_DEVICE_ID 钉卡，预编译回退跳过 C++ 段避免 GPU0）。
+
+**测试覆盖明细**：函数 API（HPCC 契约面）14/14=100% + 扩展保留字段面 0/11
+（厂商图编译 no-op）+ BF16 ⏳ 不计分母——摘要 `mars/reports/api-coverage.md`、
+逐项 `mars/docs/api-surface.md`；README「功能」节结论与清单一致。算子类：
+HPCC EP 复用上游 CUDA EP 零改动，无自有算子面（模型级对拍承载，不写占位）。
+
+**审计记录**：
+
+| 日期 | 场景 | 对象 | 结论 | 处理 |
+|---|---|---|---|---|
+| 2026-12-25 | 全树红线（audit.sh） | 工作树（含 mars/ 新增与 README 双版） | 误报定性通过（本轮新增文件零命中；2 处命中均为上游既有内容） | ① `core/providers/cpu/tensor/upsample.cc` X211/X221/X212 等 = 上游三线性插值权重**变量名**（非 GPU 型号，基线 ede88c8a 既有）；② `csharp/readme.md` 「dotnet sdk 6.0.301」= 上游 .NET 文档版本号（非 HTHPCC SDK）。上游源文件原文不为审计改写（保真原则）；README 十节重写无型号/SDK 版本号/厂商标识 |
+
 - ✅ **构建**：CPU EP + HPCC EP（CUDA 兼容面，43+ .cu 经 cu-bridge/htcc）
   全量构建通过；wheel 产出并 pip 安装实测（`onnxruntime-gpu-1.12.0+onnxruntime1.12.0.hpcc3.10.2.6`）。
 - ✅ **契约冒烟（11/11 PASS，终版 wheel）**：`HPCCExecutionProvider` 在可用
@@ -263,4 +299,5 @@ python tools/ci_build/build.py --build_dir build --config Release --parallel 16 
 ## 8. 相关技能
 
 - `mars-hpcc-convert` / `mars-hpcc-offline-build` / `mars-hpcc-github` /
-  `mars-hpcc-dev-apps` / `mars-hpcc-dev-overview`（仅名字，技能不随仓推送）。
+  `mars-hpcc-dev-apps` / `mars-hpcc-dev-overview` / `mars-hpcc-audit` /
+  `mars-hpcc-onnxruntime`（项目专属）（仅名字，技能不随仓推送）。

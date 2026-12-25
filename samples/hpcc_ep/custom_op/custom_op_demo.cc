@@ -203,7 +203,10 @@ int main(int argc, char** argv) {
     try {
       Ort::SessionOptions hpcc_options;
       OrtHPCCProviderOptions hpcc_provider_options;
-      hpcc_provider_options.device_id = 0;
+      // Device selection honors ORT_HPCC_DEVICE_ID (test safety: shared GPU
+      // machines may reserve specific devices; default remains 0).
+      const char* dev_env = std::getenv("ORT_HPCC_DEVICE_ID");
+      hpcc_provider_options.device_id = dev_env ? std::atoi(dev_env) : 0;
       hpcc_options.AppendExecutionProvider_HPCC(hpcc_provider_options);
       Ort::Session session(env, argv[2], hpcc_options);
       std::printf("[ PASS ] HPCC EP session created for %s\n", argv[2]);

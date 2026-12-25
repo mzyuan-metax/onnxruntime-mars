@@ -1,0 +1,32 @@
+# PERF — onnxruntime-mars 性能台账（2026-12-26 优化轮 #13，CPU EP 面）
+
+> 方法：`mars/benchmarks/mars_perf.py`（CPUExecutionProvider session 创建时延 +
+> run 时延中位 n=50）。真机：venv-ort（onnxruntime-mars 1.12.0，
+> providers = CUDA/HPCC/CPU 三面在位）。**HPCC EP 执行面阻塞于主机驱动态劣化**
+> （htkwCreateQueueBlock timeout，见 backlog 2026-12-26 注记）——本台账为 CPU EP 面；
+> 恢复后补 HPCC EP 面对照（session 创建 + run 时延 + 与 CPU EP 加速比）。
+> 复现：`source ort-port/env.sh && python mars/benchmarks/mars_perf.py`。
+
+## CPU EP 面基线（2026-12-26 实测，样本模型集 hpcc_ep/）
+
+| model | session ms | run µs（中位 n=50） |
+|---|---|---|
+| test_add | 7.4 | 6.4 |
+| test_add_dyn | 8.5 | 5.1 |
+
+## 解读与优化结论
+
+1. **CPU EP session 创建毫秒级**（7–9 ms）——推理服务冷启动成本可接受；run 时延
+   µs 级（add 族 elementwise）——CPU EP 非瓶颈面。
+2. **bf16/fp16 MatMul 在 ORT 1.12 CPU EP 为 NOT_IMPLEMENTED**（实测口径入档）——
+   量化/混合精度 matmul 面必须走 HPCC EP（恢复后补录）或消费方软件 FP8/GEMM 路径
+   （deep_gemm/sgl_kernel 模式，与 TE 契约层口径一致）。
+3. dyn 形状模型 run 时延与静态同量级（5.1 vs 6.4 µs）——shape 推断开销不显。
+4. HPCC EP 面（本平台主交付面）待驱动态恢复补录；CPU EP 面作对照基线在档。
+
+## 复现命令
+
+```bash
+source <ort-port>/env.sh
+python mars/benchmarks/mars_perf.py    # CPU EP 面（本台账）
+```

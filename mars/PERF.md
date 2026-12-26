@@ -32,8 +32,18 @@ CPU EP 6.2 µs——小核函数上 GPU EP 付 kernel launch 延迟（CPU 面 wi
 | HPCC | **22.8 ms** | **6.0** |
 
 **HPCC/CPU = 3.8×**（fp32 路径）；fp32 6.0 TFLOPS 远低于栈 fp16 峰值面
-（hcBLASLt fp16 ~196 TFLOPS 口径）= ORT HPCC EP fp32 核未走张量核 fp16 路径——
-混合精度收益面（fp16/bf16 模型面）待后续轮补。
+（hcBLASLt fp16 ~196 TFLOPS 口径）= ORT HPCC EP fp32 核未走张量核 fp16 路径。
+
+## 混合精度面（2026-12-26 补录）
+
+| 面 | CPU | HPCC EP | 加速比 |
+|---|---|---|---|
+| MatMul 4096² fp16 | 166.13 ms = 0.8 TFLOPS | **13.69 ms = 10.0 TFLOPS** | **12.5×** |
+| MatMul 1024² fp16 | 6.77 ms | 0.70 ms | 9.7× |
+| MatMul bf16 | NOT_IMPLEMENTED | numpy 喂入不可转换（Numpy_type 256） | — |
+
+fp16 面 HPCC EP 健康（10.0 TFLOPS @4096²，小形状 9.7× 加速）；bf16 面 CPU EP 未实现
+且 numpy-IO 路径不接受 bf16（需张量喂入路径或内部 cast）——诚实入档不硬做。
 
 ## 解读与优化结论
 

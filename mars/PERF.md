@@ -22,8 +22,18 @@
 
 **tiny-op launch-bound 定界**：8×8/64×64 级 elementwise add 上 HPCC EP 44.4 µs vs
 CPU EP 6.2 µs——小核函数上 GPU EP 付 kernel launch 延迟（CPU 面 wins）；HPCC EP 的
-价值面在计算密集核（GEMM/conv），tiny-op 对照入档防误读。大形状 HPCC EP 基线待
-后续轮补（需计算密集样本模型）。
+价值面在计算密集核（GEMM/conv），tiny-op 对照入档防误读。
+
+## 大形状计算密集面（2026-12-26 补录，MatMul 4096³ fp32，双输入图）
+
+| ep | 时延 | TFLOPS(fp32) |
+|---|---|---|
+| CPU | 87.2 ms | 1.6 |
+| HPCC | **22.8 ms** | **6.0** |
+
+**HPCC/CPU = 3.8×**（fp32 路径）；fp32 6.0 TFLOPS 远低于栈 fp16 峰值面
+（hcBLASLt fp16 ~196 TFLOPS 口径）= ORT HPCC EP fp32 核未走张量核 fp16 路径——
+混合精度收益面（fp16/bf16 模型面）待后续轮补。
 
 ## 解读与优化结论
 

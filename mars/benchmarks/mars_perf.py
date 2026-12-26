@@ -56,4 +56,37 @@ try:
     print("ORT_HPCC_PERF_OK")
 except Exception as e:
     print(f"ORT_HPCC_UNAVAILABLE: {type(e).__name__}: {e}")
+# big-shape MatMul face (compute-bound; CPU vs HPCC EP)
+try:
+    import onnx
+    from onnx import helper, TensorProto
+    N = 4096
+    node = helper.make_node("MatMul", ["A", "B"], ["C"])
+    graph = helper.make_graph(
+        [node], "big_mm",
+        [helper.make_tensor_value_info("A", TensorProto.FLOAT, [N, N]),
+         helper.make_tensor_value_info("B", TensorProto.FLOAT, [N, N])],
+        [helper.make_tensor_value_info("C", TensorProto.FLOAT, [N, N])])
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 17)])
+    onnx.checker.check_model(model)
+    onnx.save(model, "/tmp/big_matmul.onnx")
+    A = np.random.randn(N, N).astype(np.float32)
+    B = np.random.randn(N, N).astype(np.float32)
+    feed = {"A": A, "B": B}
+    for ep in (["CPUExecutionProvider"], ["HPCCExecutionProvider", "CPUExecutionProvider"]):
+        try:
+            sess = ort.InferenceSession("/tmp/big_matmul.onnx", providers=ep)
+            ts = []
+            for _ in range(10):
+                t0 = time.perf_counter()
+                sess.run(None, feed)
+                ts.append((time.perf_counter() - t0) * 1000)
+            t = statistics.median(ts)
+            tf = 2 * N ** 3 / (t / 1000) / 1e12
+            print(f"| big_matmul {N}^3 f32 | {ep[0]} | - | {t:.1f} ms = {tf:.1f} TFLOPS |")
+        except Exception as e:
+            print(f"| big_matmul | {ep[0]} | UNAVAILABLE: {type(e).__name__} |")
+    print("ORT_BIG_PERF_OK")
+except Exception as e:
+    print(f"ORT_BIG_SKIPPED: {type(e).__name__}: {e}")
 print("ORT_CPU_PERF_OK")

@@ -39,4 +39,21 @@ for name, shapes, dt in MODELS:
         sess.run(None, feed)
         ts.append((time.perf_counter() - t0) * 1e6)
     print(f"| {name} | CPU | {sess_ms:.1f} | {statistics.median(ts):.1f} |")
+# HPCC EP face (platform main delivery surface)
+try:
+    sess = ort.InferenceSession(f"{BASE}/test_add.onnx",
+                                providers=["HPCCExecutionProvider", "CPUExecutionProvider"])
+    feed = {}
+    for inp in sess.get_inputs():
+        shape = [d if isinstance(d, int) else 8 for d in inp.shape]
+        feed[inp.name] = np.random.randn(*shape).astype(np.float32)
+    ts = []
+    for _ in range(50):
+        t0 = time.perf_counter()
+        sess.run(None, feed)
+        ts.append((time.perf_counter() - t0) * 1e6)
+    print(f"| test_add | HPCC | - | {statistics.median(ts):.1f} |")
+    print("ORT_HPCC_PERF_OK")
+except Exception as e:
+    print(f"ORT_HPCC_UNAVAILABLE: {type(e).__name__}: {e}")
 print("ORT_CPU_PERF_OK")

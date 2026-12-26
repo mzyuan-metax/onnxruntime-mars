@@ -14,6 +14,17 @@
 | test_add | 7.4 | 6.4 |
 | test_add_dyn | 8.5 | 5.1 |
 
+## HPCC EP 面（2026-12-26 驱动态恢复后补录）
+
+| model | ep | run µs（中位 n=50） |
+|---|---|---|
+| test_add | HPCC | **44.4** |
+
+**tiny-op launch-bound 定界**：8×8/64×64 级 elementwise add 上 HPCC EP 44.4 µs vs
+CPU EP 6.2 µs——小核函数上 GPU EP 付 kernel launch 延迟（CPU 面 wins）；HPCC EP 的
+价值面在计算密集核（GEMM/conv），tiny-op 对照入档防误读。大形状 HPCC EP 基线待
+后续轮补（需计算密集样本模型）。
+
 ## 解读与优化结论
 
 1. **CPU EP session 创建毫秒级**（7–9 ms）——推理服务冷启动成本可接受；run 时延
